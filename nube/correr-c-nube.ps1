@@ -93,6 +93,14 @@ try {
   New-Item -ItemType Directory -Force -Path $Salida | Out-Null
   if (Test-Path $comun) { Copy-Item (Join-Path $comun '*') $Salida -Force }
   Get-ChildItem (Join-Path $Carpeta 'MQL5\Logs') -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_.FullName (Join-Path $Salida ('asesor-' + $_.Name)) -Force }
+  # 3 dic 2026: lo esencial tambien va al registro de la corrida, porque el artefacto no se puede bajar desde todas
+  # partes: las lineas que escribio el asesor (las ultimas 40) y el json del dia. Ninguna lleva clave, login, servidor
+  # ni IP (el json trae precios, tiempos y resultado; es lo mismo que ya va en el artefacto).
+  Get-ChildItem $Salida -Filter 'asesor-*.log' -ErrorAction SilentlyContinue | ForEach-Object {
+    Get-Content $_.FullName -Encoding Unicode | Where-Object { $_ -match 'CalibracionC: ' } | Select-Object -Last 40 | ForEach-Object { Write-Host ('ASESOR | ' + ($_ -replace "`t", ' ')) }
+  }
+  $jsonHoy = Join-Path $Salida "$hoyNY.json"
+  if (Test-Path $jsonHoy) { Write-Host 'REGISTRO-DEL-DIA-INICIO'; Get-Content $jsonHoy | ForEach-Object { Write-Host $_ }; Write-Host 'REGISTRO-DEL-DIA-FIN' }
   if ($Humo -eq 'true') {
     $logs = @(Get-ChildItem $Salida -Filter 'asesor-*.log' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
     if (Humo-Listo $logs) { Anotar 'PRUEBA DE HUMO OK: MT5 entro a la demo y el asesor cargo con permiso para operar' }
