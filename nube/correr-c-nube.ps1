@@ -73,6 +73,7 @@ try {
   if ($Humo -eq 'true' -and -not (Humo-Permitido ([DateTime]::UtcNow))) { throw 'prueba de humo: la instalacion se acerco a la venta (8:15-10:15 NY); no abro MT5' }
   $ini = Escribir-Ini $s
   $propio = (Start-Process $terminal -ArgumentList "/portable /config:`"$ini`"" -PassThru).Id
+  Anotar 'MT5 abierto (el asesor carga solo)' # aporte de Codex r2: la hora queda en el registro para medir el margen
   Start-Sleep 60
   Remove-Item $ini -Force -ErrorAction SilentlyContinue
   # 4. esperar el registro del dia (CalibracionC lo escribe despues de las 10:06 de Nueva York); en la prueba de humo,
@@ -102,12 +103,15 @@ try {
   else { Anotar "SIN registro del $hoyNY al vencer el plazo"; $script:fallo = $true }
 } finally {
   if ($ini) { Remove-Item $ini -Force -ErrorAction SilentlyContinue }
-  Cerrar-Propio
-  # Codex r1 (3 dic 2026), hallazgo 3: si el ini con la clave sigue en disco despues de cerrar MT5, se reintenta; si
-  # aun asi no se puede borrar, la corrida falla (antes los dos borrados callaban el error y la corrida salia 0).
-  if ($ini -and (Test-Path $ini)) {
-    Remove-Item $ini -Force -ErrorAction SilentlyContinue
-    if (Test-Path $ini) { Anotar 'el ini temporal con la clave NO se pudo borrar: la corrida falla'; $script:fallo = $true }
+  try { Cerrar-Propio }
+  finally {
+    # Codex r1 (3 dic 2026), hallazgo 3: si el ini con la clave sigue en disco despues de cerrar MT5, se reintenta; si
+    # aun asi no se puede borrar, la corrida falla (antes los dos borrados callaban el error y la corrida salia 0).
+    # Codex r2, hallazgo 1: va en un finally propio para que tambien se revise cuando el cierre de MT5 falla.
+    if ($ini -and (Test-Path $ini)) {
+      Remove-Item $ini -Force -ErrorAction SilentlyContinue
+      if (Test-Path $ini) { Anotar 'el ini temporal con la clave NO se pudo borrar: la corrida falla'; $script:fallo = $true }
+    }
   }
 }
 if ($script:fallo) { exit 1 }
