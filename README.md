@@ -7,6 +7,7 @@ comparar la demo contra un simulador. No busca ganar: mide si el simulador se pa
 - `asesor/CalibracionC.mq5`: el asesor. Se niega a operar si la cuenta no es la demo 480624987 en un servidor Trial.
 - `nube/correr-c-nube.ps1`: lo corre en una maquina Windows de GitHub Actions y guarda el registro del dia.
 - `nube/probar-c-nube.ps1`: pruebas sin MT5 ni red.
-- `.github/workflows/experimento-c.yml`: arranque manual; el horario va comentado hasta pasar la prueba de humo.
+- `.github/workflows/experimento-c.yml`: sin horario propio. Lo arranca un despachador (workflow_dispatch, humo=false)
+  hacia las 7:55 de Nueva York en dias habiles; con humo=true es la prueba de humo.
 
 La clave de la demo vive solo en los secretos del repo (MT5_LOGIN, MT5_PASSWORD, MT5_SERVER). Nunca en un archivo.

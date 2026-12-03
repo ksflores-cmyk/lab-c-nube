@@ -5,8 +5,14 @@
 #   2. Kevin aprueba la descarga del instalador gratuito de MT5 en la maquina de la nube ("Si descarga nube").
 #   3. Se crea la variable de repositorio C_NUBE_ACTIVO=si. Sin esa variable el trabajo ni siquiera arranca.
 #   4. Prueba de humo con "Run workflow" (humo = true) fuera de horario: MT5 entra, carga el asesor y cierra a los 3 min.
-#   5. Solo despues se descomenta "schedule" y se apaga la tarea de las 7:05 de la PC (nunca las dos el mismo dia).
+#   5. La corrida real la arranca un despachador con workflow_dispatch y humo=false hacia las 7:55 de Nueva York
+#      (6:55 de Guatemala en invierno; 5:55 desde el 14 mar 2027), y la tarea de las 7:05 de la PC queda apagada
+#      (nunca las dos el mismo dia). El asesor espera solo a las 8:30 NY.
+# 3 dic 2026 (decision de Kevin: "Despachador"): este flujo ya NO tiene horario propio. GitHub arranco las 6 corridas
+# programadas entre 9 y 22 horas despues de su hora (24 nov-2 dic), y una corrida tardia ocuparia el grupo de
+# concurrencia a la hora de la venta.
 name: experimento-c
+run-name: "experimento-c (${{ inputs.humo && 'humo' || 'real' }})"
 on:
   workflow_dispatch:
     inputs:
@@ -14,9 +20,6 @@ on:
         description: 'Prueba de humo: entra a la demo, carga el asesor y cierra a los 3 minutos (no espera la venta)'
         type: boolean
         default: true
-  schedule:  # encendido el 23 nov 2026 ("nube desde que salga bien la prueba de humo"; humo #2 en verde)
-    - cron: '47 12 * * 1-5'   # 12:47 UTC = 7:47 NY en INVIERNO (hasta el 14 mar 2027); el asesor espera solo a las 8:30.
-  #                             # En verano de EE. UU. (desde el 14 mar 2027) cambiar a '47 11 * * 1-5' (Codex c1, H6).
 concurrency:
   group: experimento-c
   cancel-in-progress: false
@@ -37,7 +40,8 @@ jobs:
           MT5_PASSWORD: ${{ secrets.MT5_PASSWORD }}
           MT5_SERVER: ${{ secrets.MT5_SERVER }}
           HUMO: ${{ inputs.humo }}
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File nube\correr-c-nube.ps1 -Asesor asesor\CalibracionC.mq5 -Salida "$env:RUNNER_TEMP\c-nube" -Humo "$env:HUMO"
+        # HUMO viaja por la variable de entorno, no como argumento: un argumento vacio desaparece en Windows PowerShell 5.1
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File nube\correr-c-nube.ps1 -Asesor asesor\CalibracionC.mq5 -Salida "$env:RUNNER_TEMP\c-nube"
       - name: Guardar el registro (json, ticks y registros del asesor; sin claves ni IPs)
         if: always()
         uses: actions/upload-artifact@v4

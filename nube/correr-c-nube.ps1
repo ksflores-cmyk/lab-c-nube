@@ -8,9 +8,13 @@
 param(
   [string]$Carpeta = 'C:\Program Files\MetaTrader 5 EXNESS',
   [string]$Salida = (Join-Path $env:TEMP 'c-nube-salida'),
-  [int]$PlazoMinutos = 140,
+  [int]$PlazoMinutos = 150, # 3 dic: con arranque a las 7:55 NY el plazo vence hacia las 10:27 NY (el asesor registra despues de las 10:06)
   [string]$Asesor = '', # ruta de CalibracionC.mq5; por defecto trading\mt5 de este repo; en el repo publico, asesor\
-  [string]$Humo = 'false', # 'true': prueba de humo (entra, carga el asesor, guarda registros y cierra a los 3 min)
+  # 'true': prueba de humo (entra, carga el asesor, guarda registros y cierra a los 3 min). 'false': corrida real.
+  # 3 dic 2026: se lee de la variable HUMO, que pone el flujo. Antes llegaba como argumento (-Humo "$env:HUMO") y, cuando
+  # venia vacio, Windows PowerShell 5.1 perdia el argumento y el script moria con "Falta un argumento para el parametro
+  # 'Humo'" (las 6 corridas programadas del 24 nov al 2 dic). Debe ser 'true' o 'false'; cualquier otra cosa se rechaza.
+  [string]$Humo = $env:HUMO,
   [string]$Instalador = 'https://download.mql5.com/cdn/web/exness.technologies.ltd/mt5/exness5setup.exe'
 )
 $ErrorActionPreference = 'Stop'
@@ -20,11 +24,16 @@ function Anotar($t) { Write-Host "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $t" 
 
 $s = Leer-Secretos # primero: saca la clave del entorno
 if ($env:C_NUBE_ACTIVO -ne 'si') { Anotar 'C_NUBE_ACTIVO no es "si": no hago nada'; exit 0 }
+# 3 dic 2026: HUMO explicito. Un valor vacio o raro no se interpreta: se rechaza antes de tocar nada. El valor NO se
+# imprime (Codex r1, hallazgo 2): si por un error de configuracion trajera una clave, no debe salir en el registro.
+if ($Humo -cne 'true' -and $Humo -cne 'false') { Anotar "HUMO debe ser 'true' o 'false' y llego otra cosa (no se imprime): me niego. Arrancar con workflow_dispatch y humo=true o humo=false"; exit 1 }
 if (-not (Entorno-Valido $env:GITHUB_ACTIONS $env:RUNNER_ENVIRONMENT)) { Anotar 'solo corre en maquinas de GitHub Actions (no autohospedadas): me niego'; exit 1 }
 if (-not $s.Login -or -not $s.Clave -or -not $s.Servidor) { Anotar 'faltan los secretos MT5_LOGIN, MT5_PASSWORD o MT5_SERVER'; exit 1 }
 if (-not (Cuenta-Valida $s.Login $s.Servidor)) { Anotar 'la cuenta o el servidor no son la demo: me niego'; exit 1 }
 if ($Humo -eq 'true' -and -not (Humo-Permitido ([DateTime]::UtcNow))) { Anotar 'prueba de humo cerca de la venta (8:15-10:15 NY): me niego'; exit 1 }
 
+# aporte de Codex r1 (3 dic): dejar escrita la hora de arranque en Nueva York, para medir el margen antes de las 8:30
+Anotar ("arranque a las " + [System.TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, 'Eastern Standard Time').ToString('HH:mm:ss') + " de Nueva York; humo=$Humo; plazo $PlazoMinutos min")
 $antes = @(Get-Process terminal64 -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
 $propio = $null
 $ini = $null
@@ -88,9 +97,17 @@ try {
     if (Humo-Listo $logs) { Anotar 'PRUEBA DE HUMO OK: MT5 entro a la demo y el asesor cargo con permiso para operar' }
     else { Anotar 'PRUEBA DE HUMO FALLIDA: no aparece la linea "listo ... cuenta: demo ok" del asesor'; $script:fallo = $true }
   }
-  elseif (Test-Path (Join-Path $Salida "$hoyNY.json")) { Anotar "registro del $hoyNY copiado" } else { Anotar "SIN registro del $hoyNY al vencer el plazo" }
+  elseif (Test-Path (Join-Path $Salida "$hoyNY.json")) { Anotar "registro del $hoyNY copiado" }
+  # 3 dic 2026: sin registro del dia la corrida queda en rojo (antes salia 0 y parecia buena); lo copiado se guarda igual
+  else { Anotar "SIN registro del $hoyNY al vencer el plazo"; $script:fallo = $true }
 } finally {
   if ($ini) { Remove-Item $ini -Force -ErrorAction SilentlyContinue }
   Cerrar-Propio
+  # Codex r1 (3 dic 2026), hallazgo 3: si el ini con la clave sigue en disco despues de cerrar MT5, se reintenta; si
+  # aun asi no se puede borrar, la corrida falla (antes los dos borrados callaban el error y la corrida salia 0).
+  if ($ini -and (Test-Path $ini)) {
+    Remove-Item $ini -Force -ErrorAction SilentlyContinue
+    if (Test-Path $ini) { Anotar 'el ini temporal con la clave NO se pudo borrar: la corrida falla'; $script:fallo = $true }
+  }
 }
 if ($script:fallo) { exit 1 }
