@@ -25,6 +25,9 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: read
+# 4 dic 2026 (revision de Codex, minimo privilegio): el token con permiso de escritura NO existe mientras corre MT5. El trabajo "c"
+# (con las claves de la demo) solo lee y sube el artefacto; el trabajo "datos" (sin claves, en Linux, despues de "c") es el unico
+# con contents: write. Si "datos" falla no pone en rojo la corrida; el artefacto sigue 7 dias y rescatar-datos.yml lo rescata.
 jobs:
   c:
     if: vars.C_NUBE_ACTIVO == 'si'
@@ -32,6 +35,8 @@ jobs:
     timeout-minutes: 170
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: MT5 con CalibracionC (solo demo) hasta el registro del dia
         shell: powershell
         env:
@@ -49,3 +54,39 @@ jobs:
           name: experimento-c-${{ github.run_id }}
           path: ${{ runner.temp }}/c-nube
           retention-days: 7  # se queda en 7 (23 nov): bajar los registros de C pide sesion en GitHub y no siempre se podra en 2 dias
+  # 4 dic 2026 (decision de Kevin: "Datos en rama"): los dos archivos del dia tambien se guardan en la rama datos.
+  datos:
+    needs: c
+    if: always() && needs.c.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: write
+    # Sin grupo de concurrencia a proposito (ronda 2 de Codex): GitHub solo guarda UN trabajo en espera por grupo, y un
+    # rescate nuevo cancelaria este guardado si estuviera en cola. Dos guardados a la vez los resuelve el guion (reintenta).
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Rama datos (descargar)
+        id: rama
+        uses: actions/checkout@v4
+        with:
+          ref: datos
+          path: datos-rama
+      - name: Bajar el artefacto de esta corrida
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: experimento-c-${{ github.run_id }}
+          path: ${{ runner.temp }}/c-nube
+      - name: Guardar json y ticks en la rama datos
+        if: steps.rama.outcome == 'success'
+        shell: bash
+        env:
+          HUMO: ${{ inputs.humo }}
+        run: |
+          extra=""
+          if [ "$HUMO" = "true" ]; then extra="--humo"; fi
+          bash nube/guardar-datos.sh --origen "$RUNNER_TEMP/c-nube" --rama datos-rama --corrida "${{ github.run_id }}-${{ github.run_attempt }}" $extra

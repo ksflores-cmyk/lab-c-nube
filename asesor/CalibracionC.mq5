@@ -31,7 +31,9 @@
 #define ENTRADAS_MINIMAS 3
 // Fechas (Nueva York) de entradas que no sirven para el contraste. Si la revision diaria encuentra otra (reinicio o ticks
 // incompletos), se agrega aqui. 17 nov 2026: entrada sin registro valido (no cuenta en el contraste).
-string NO_CUENTAN_FECHAS[] = {"2026-11-17"};
+// 4 dic 2026: la venta se hizo (la cuenta paso de 3 a 4 entradas), pero GitHub perdio la maquina de la corrida
+// 47338934593 antes de guardar el registro y los ticks: sin registro no hay contraste, asi que no cuenta.
+string NO_CUENTAN_FECHAS[] = {"2026-11-17", "2026-12-04"};
 
 // ---------- hora de Nueva York (horario de verano de EE. UU.: 2.º domingo de marzo a 1.er domingo de noviembre)
 datetime DomingoN(int anio, int mes, int n) { // n-ésimo domingo del mes, 00:00

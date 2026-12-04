@@ -1,0 +1,52 @@
+# Rescata los datos de una corrida pasada de experimento-c mientras su artefacto exista (7 dias) y los guarda en la
+# rama datos. Se arranca a mano: Actions > rescatar-datos > Run workflow, con el id de la corrida.
+# A diferencia de experimento-c, aqui el guion SI pone el trabajo en rojo si falla (ningun paso tolera errores), p. ej. si
+# el artefacto ya caduco y no hay ningun registro del dia.
+name: rescatar-datos
+on:
+  workflow_dispatch:
+    inputs:
+      corrida:
+        description: 'Id de una corrida de experimento-c (el numero al final de su direccion)'
+        required: true
+        type: string
+concurrency:
+  group: datos-rama
+  cancel-in-progress: false
+permissions:
+  contents: write
+  actions: read
+jobs:
+  rescatar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Rama datos
+        uses: actions/checkout@v4
+        with:
+          ref: datos
+          path: datos-rama
+      - name: Validar el id de la corrida (solo digitos)
+        shell: bash
+        env:
+          CORRIDA: ${{ inputs.corrida }}
+        run: |
+          case "$CORRIDA" in
+            ''|*[!0-9]*) echo "la corrida debe ser solo digitos"; exit 1 ;;
+          esac
+      - name: Bajar el artefacto de esa corrida
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.corrida }}
+          github-token: ${{ github.token }}
+          pattern: experimento-c-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/rescate
+      - name: Guardar json y ticks en la rama datos
+        shell: bash
+        env:
+          CORRIDA: ${{ inputs.corrida }}
+        run: bash nube/guardar-datos.sh --origen "$RUNNER_TEMP/rescate" --rama datos-rama --corrida "$CORRIDA"
