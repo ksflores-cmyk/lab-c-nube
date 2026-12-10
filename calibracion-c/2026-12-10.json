@@ -1,0 +1,6 @@
+{
+ "fecha": "2026-12-10", "numero": 6, "cuenta": "demo", "lote": 0.01, "stopUSD": 10.0, "reinicio": false, "ticksIncompletos": true, "desfaseServidorSeg": 3600,
+ "apertura": {"tickMs": 1796909400010, "bid": 3801.549, "ask": 3801.769, "spread": 0.220, "precioPedido": 3801.549, "precioEjecutado": 3801.598, "dealMs": 1796909400102, "latenciaMs": 88.6, "retcode": 10009},
+ "cierre": {"motivo": "sl", "tickMs": 0, "precioPedido": 0.000, "precioEjecutado": 3822.401, "dealMs": 1796909403839, "latenciaMs": 0.0, "retcode": 0},
+ "comision": 0.00, "swap": 0.00, "beneficio": -20.80, "resultado": -20.80, "saldoAntes": 1225.64, "ticksExportados": 142877
+}
